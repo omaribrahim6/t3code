@@ -10,9 +10,14 @@ import { View } from "react-native";
 
 import { ScreenContent } from "../../components/ui/ScreenContent";
 import { ThreadDetailScreen, type ThreadDetailScreenProps } from "./ThreadDetailScreen";
+import { ThreadSidePanel } from "./ThreadSidePanel";
 
 type ThreadScreenContent =
-  | { readonly props: ThreadDetailScreenProps; readonly header?: ReactNode }
+  | {
+      readonly props: ThreadDetailScreenProps;
+      readonly header?: ReactNode;
+      readonly panel?: ReactNode;
+    }
   | { readonly fallback: ReactNode; readonly header?: ReactNode };
 
 type Handler = (...args: never[]) => unknown;
@@ -68,8 +73,12 @@ function createThreadScreenStore() {
         ) as unknown as ThreadDetailScreenProps;
         const sameProps = shown !== null && shallowEqual(shown.props, props);
         // Unchanged props keep their identity, so only the header re-renders when it alone changed.
-        if (sameProps && shown.header === content.header) return;
-        next = { props: sameProps ? shown.props : props, header: content.header };
+        if (sameProps && shown.header === content.header && shown.panel === content.panel) return;
+        next = {
+          props: sameProps ? shown.props : props,
+          header: content.header,
+          panel: content.panel,
+        };
       }
       current = next;
       for (const listener of listeners) listener();
@@ -117,11 +126,18 @@ function ThreadScreenOutlet() {
   if (content === null) return null;
   const screenProps = "props" in content ? content.props : null;
   const fallback = "fallback" in content ? content.fallback : null;
+  const panel = "panel" in content ? (content.panel ?? null) : null;
   return (
     <>
       {content.header}
       <ScreenContent surface="canvas">
-        {screenProps === null ? fallback : <ThreadDetailScreen {...screenProps} />}
+        {screenProps === null ? (
+          fallback
+        ) : (
+          <ThreadSidePanel panel={panel}>
+            <ThreadDetailScreen {...screenProps} />
+          </ThreadSidePanel>
+        )}
       </ScreenContent>
     </>
   );
@@ -144,12 +160,17 @@ export function ThreadScreenHost({ children }: { readonly children: ReactNode })
 /** Handler props reach the screen as stable functions; call them from handlers and effects only. */
 export function ThreadScreenBinding({
   header,
+  panel,
   ...props
-}: ThreadDetailScreenProps & { readonly header?: ReactNode }) {
+}: ThreadDetailScreenProps & {
+  readonly header?: ReactNode;
+  /** Pulled in from the right edge by swiping left on the thread. */
+  readonly panel?: ReactNode;
+}) {
   const store = useContext(ThreadScreenContext)!;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- publishes the route's thread screen props to the external store the outlet reads
   useLayoutEffect(() => {
-    store.publish({ props, header });
+    store.publish({ props, header, panel });
   });
   return null;
 }

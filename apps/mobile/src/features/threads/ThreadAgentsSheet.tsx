@@ -216,7 +216,7 @@ function flattenOverviewToListItems(
 type AgentsTarget = { readonly environmentId: EnvironmentId; readonly threadId: ThreadId };
 
 type ThreadAgentsSheetProps = StaticScreenProps<AgentsTarget> & {
-  readonly presentation?: "sheet" | "inspector";
+  readonly presentation?: "sheet" | "inspector" | "panel";
 };
 
 const EMPTY_SUBAGENTS_SOURCE_ATOM = Atom.make<Pick<
@@ -304,6 +304,7 @@ export function useThreadHasSubagents(target: AgentsTarget | null): boolean {
 export function ThreadAgentsSheet(props: ThreadAgentsSheetProps) {
   const target = props.route.params;
   const isInspector = props.presentation === "inspector";
+  const isPanel = props.presentation === "panel";
   const navigation = useNavigation();
   const openInspector = useOpenThreadInspector();
   const openLinkedRead = useOpenLinkedThreadRead();
@@ -435,11 +436,11 @@ export function ThreadAgentsSheet(props: ThreadAgentsSheetProps) {
       estimatedItemSize={76}
       recycleItems
       // UIKit must inset content beneath the floating translucent iOS header.
-      contentInsetAdjustmentBehavior="automatic"
+      contentInsetAdjustmentBehavior={isPanel ? "never" : "automatic"}
       contentContainerStyle={{
-        paddingHorizontal: 20,
+        paddingHorizontal: isPanel ? 16 : 20,
         paddingTop: 8,
-        paddingBottom: Math.max(insets.bottom, 16) + 8,
+        paddingBottom: isPanel ? 8 : Math.max(insets.bottom, 16) + 8,
       }}
       renderItem={({ item }) => {
         if (item.kind === "workflow") {
@@ -502,6 +503,24 @@ export function ThreadAgentsSheet(props: ThreadAgentsSheetProps) {
         <AppBar title={gt`Agents`} subtitle={subtitle} />
         <ScreenContent insetHorizontal>{content}</ScreenContent>
       </SheetPane>
+    );
+  }
+
+  if (isPanel) {
+    return (
+      <View className="flex-1">
+        <View className="flex-row items-baseline justify-between gap-3 px-6 pt-3 pb-1">
+          <Text accessibilityRole="header" textRole="title" className="font-t3-bold">
+            <T>Agents</T>
+          </Text>
+          {subtitle ? (
+            <Text textRole="footnote" className="tabular-nums text-foreground-muted">
+              {subtitle}
+            </Text>
+          ) : null}
+        </View>
+        <View className="flex-1">{content}</View>
+      </View>
     );
   }
 

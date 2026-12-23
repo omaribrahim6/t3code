@@ -105,6 +105,7 @@ import {
 } from "../terminal/terminalLaunchContext";
 import type { ThreadDetailScreenProps } from "./ThreadDetailScreen";
 import { ThreadScreenBinding, ThreadScreenFallback, ThreadScreenHost } from "./ThreadScreenHost";
+import { ThreadSidePanelContent } from "./ThreadSidePanel";
 import { draftRouteIdentity } from "./thread-route-state";
 import { NewTaskDraftRouteScreen, type NewTaskDraftRouteParams } from "./NewTaskDraftRouteScreen";
 import { GitOverviewSheet } from "./git/GitOverviewSheet";
@@ -1251,6 +1252,8 @@ function ThreadRouteContent(
       terminalId: targetTerminalId,
     });
   };
+  const canOpenTerminal =
+    Boolean(selectedThreadProject?.workspaceRoot) && (canReadTerminal || canOperateTerminal);
   const threadGitControlProps = {
     environmentId: environmentIdRaw ?? "",
     threadId: threadId ?? "",
@@ -1264,8 +1267,7 @@ function ThreadRouteContent(
     tracksRepositories: (selectedThreadProject?.trackedFolders?.length ?? 0) > 0,
     gitStatus: gitStatus.data,
     gitOperationLabel: gitState.gitOperationLabel,
-    canOpenTerminal:
-      Boolean(selectedThreadProject?.workspaceRoot) && (canReadTerminal || canOperateTerminal),
+    canOpenTerminal,
     canOperateTerminal,
     canOpenFiles: Boolean(selectedThreadProject?.workspaceRoot),
     projectScripts: selectedThreadProject
@@ -1643,6 +1645,26 @@ function ThreadRouteContent(
               inspectorMode={inspectorMode}
               onOpenFilesInspector={handleOpenFilesInspector}
               onReturnToThread={props.onReturnToThread}
+            />
+          )
+        }
+        panel={
+          props.inspectorPresentation ? null : (
+            <ThreadSidePanelContent
+              environmentId={selectedThread.environmentId}
+              threadId={selectedThread.id}
+              gitStatus={gitStatus.data}
+              onOpenChanges={
+                gitStatus.data?.isRepo
+                  ? () =>
+                      navigation.navigate("ThreadReview", {
+                        environmentId: selectedThread.environmentId,
+                        threadId: selectedThread.id,
+                      })
+                  : null
+              }
+              onOpenFiles={selectedThreadCwd !== null ? handleOpenFilesInspector : null}
+              onOpenTerminal={canOpenTerminal ? () => handleOpenTerminal() : null}
             />
           )
         }
