@@ -511,7 +511,7 @@ export function ThreadAgentsSheet(props: ThreadAgentsSheetProps) {
       <View className="flex-1">
         <View className="flex-row items-baseline justify-between gap-3 px-6 pt-3 pb-1">
           <Text accessibilityRole="header" textRole="title" className="font-t3-bold">
-            <T>Agents</T>
+            {gt`Agents`}
           </Text>
           {subtitle ? (
             <Text textRole="footnote" className="tabular-nums text-foreground-muted">
