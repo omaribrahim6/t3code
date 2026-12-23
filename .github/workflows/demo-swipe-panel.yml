@@ -14,8 +14,12 @@ concurrency:
 
 jobs:
   record:
-    name: Record on an iPhone simulator
-    runs-on: xcode-27
+    name: Record on ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-26, xcode-27]
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 120
     env:
       NODE_OPTIONS: --max-old-space-size=6144
@@ -41,8 +45,8 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/t3code/native-clients/artifacts
-          key: demo-ios-client-v1-${{ github.run_id }}
-          restore-keys: demo-ios-client-v1-
+          key: demo-ios-client-v1-${{ matrix.runner }}-${{ github.run_id }}
+          restore-keys: demo-ios-client-v1-${{ matrix.runner }}-
 
       - name: Build dev client
         shell: bash
@@ -52,7 +56,7 @@ jobs:
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/t3code/native-clients/artifacts
-          key: demo-ios-client-v1-${{ github.run_id }}
+          key: demo-ios-client-v1-${{ matrix.runner }}-${{ github.run_id }}
 
       - name: Boot simulator
         shell: bash
@@ -84,7 +88,7 @@ jobs:
         if: always() && hashFiles('artifacts/demo/**') != ''
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: demo
+          name: demo-${{ matrix.runner }}
           path: |
             artifacts/demo/*.mov
             artifacts/demo/*.mp4
