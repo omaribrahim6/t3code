@@ -1,6 +1,6 @@
 import type { EnvironmentId, ThreadId, VcsStatusResult } from "@t3tools/contracts";
 import { useGT, useMessages } from "gt-react-native";
-import { use, useRef, useState, type ReactNode } from "react";
+import { use, useState, type ReactNode } from "react";
 import { Keyboard, Platform, Pressable, View, useWindowDimensions } from "react-native";
 import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 import Animated, {
@@ -11,7 +11,7 @@ import Animated, {
   useSharedValue,
   withSpring,
 } from "react-native-reanimated";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { initialWindowMetrics, useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ListRow } from "../../components/ui/ListRow";
 import { ListSection } from "../../components/ui/ListSection";
@@ -39,19 +39,13 @@ export function ThreadSidePanel(props: {
   const enabled = Platform.OS === "ios" && props.panel !== null && !fileInspector.supported;
   const panelWidth = Math.min(Math.round(windowWidth * 0.86), 400);
   const [shown, setShown] = useState(false);
-  const afterClose = useRef<(() => void) | null>(null);
   const reveal = useSharedValue(0);
 
   const show = () => {
     Keyboard.dismiss();
     setShown(true);
   };
-  const hide = () => {
-    setShown(false);
-    const then = afterClose.current;
-    afterClose.current = null;
-    then?.();
-  };
+  const hide = () => setShown(false);
   const settle = (open: boolean, velocityX: number) => {
     "worklet";
     reveal.set(
@@ -71,8 +65,8 @@ export function ThreadSidePanel(props: {
     );
   };
   const close = (then?: () => void) => {
-    afterClose.current = then ?? null;
     settle(false, 0);
+    then?.();
   };
 
   // Failing on rightward movement leaves the native back swipe alone.
@@ -144,7 +138,8 @@ export function ThreadSidePanel(props: {
                     width: panelWidth,
                     borderTopLeftRadius: PANEL_RADIUS,
                     borderBottomLeftRadius: PANEL_RADIUS,
-                    paddingTop: insets.top,
+                    // The screen's own top inset also covers its navigation bar.
+                    paddingTop: initialWindowMetrics?.insets.top ?? insets.top,
                     paddingBottom: Math.max(insets.bottom, 16),
                   },
                   panelStyle,
