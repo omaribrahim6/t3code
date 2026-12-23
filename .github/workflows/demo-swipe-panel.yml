@@ -1,0 +1,95 @@
+name: Demo swipe panel
+
+# Prototype recording only: builds the simulator dev client, then films the thread screen.
+on:
+  push:
+    branches: [demo/swipe-left-panel]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: demo-swipe-panel
+  cancel-in-progress: false
+
+jobs:
+  record:
+    name: Record on an iPhone simulator
+    runs-on: xcode-27
+    timeout-minutes: 120
+    env:
+      NODE_OPTIONS: --max-old-space-size=6144
+      T3_NATIVE_CLIENT_BUILD: local
+      T3_NATIVE_CLIENT_CACHE: "off"
+      T3_NATIVE_CLIENT_VERBOSE: "1"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          sparse-checkout: |
+            /*
+            !/.repos/
+          sparse-checkout-cone-mode: false
+
+      - name: Setup dependencies
+        uses: ./.github/actions/setup-ci-deps
+        with:
+          install-args: --filter=@t3tools/mobile... --filter=@t3tools/scripts... --filter=t3...
+
+      - name: Restore dev client
+        id: client
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/t3code/native-clients/artifacts
+          key: demo-ios-client-v1-${{ github.run_id }}
+          restore-keys: demo-ios-client-v1-
+
+      - name: Build dev client
+        shell: bash
+        run: node scripts/mobile-native-client.ts ensure ios --prepare --app expo
+
+      - name: Save dev client
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/t3code/native-clients/artifacts
+          key: demo-ios-client-v1-${{ github.run_id }}
+
+      - name: Boot simulator
+        shell: bash
+        run: |
+          xcrun simctl list runtimes
+          udid="$(xcrun simctl create "T3 Demo" "iPhone 18 Pro" || xcrun simctl create "T3 Demo" "iPhone 17 Pro")"
+          echo "UDID=$udid" >> "$GITHUB_ENV"
+          xcrun simctl boot "$udid"
+          xcrun simctl bootstatus "$udid" -b
+          xcrun simctl ui "$udid" appearance dark
+          xcrun simctl status_bar "$udid" override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4
+          node scripts/mobile-native-client.ts ensure ios "$udid"
+
+      - name: Record after
+        run: node scripts/demo-swipe-panel/record.ts --take after --device "$UDID" --out artifacts/demo
+
+      # The base commit's own app source, so "before" is what ships today.
+      - name: Record before
+        if: always() && env.UDID != ''
+        shell: bash
+        run: |
+          git fetch --depth=1 origin "$BASE_SHA"
+          git checkout "$BASE_SHA" -- apps/mobile/src
+          node scripts/demo-swipe-panel/record.ts --take before --device "$UDID" --out artifacts/demo
+        env:
+          BASE_SHA: ce9b60078923f519a6cd412e7fe457f7255d8d59
+
+      - name: Upload recordings
+        if: always() && hashFiles('artifacts/demo/**') != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: demo
+          path: |
+            artifacts/demo/*.mov
+            artifacts/demo/*.mp4
+            artifacts/demo/*.png
+            artifacts/demo/*-run/*.log
+            artifacts/demo/*-run/env/*.log
+            artifacts/demo/*.json
+          retention-days: 7
