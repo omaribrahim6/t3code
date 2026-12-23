@@ -25,7 +25,7 @@ export const DEMO_AGENTS: ReadonlyArray<DemoAgent> = [
     name: "Local draft store",
     task: "Persist drafts on the device. Write on every change, debounced, and load them before the first network request. Keep the existing DraftRepository interface.",
     finishesAfterMs: 9_000,
-    report: `Drafts now survive a restart with no network.
+    report: `Drafts now survive a restart with no network. The editor opens the copy on the device first and catches up with the server in the background, so nothing typed offline is lost.
 
 ## What changed
 

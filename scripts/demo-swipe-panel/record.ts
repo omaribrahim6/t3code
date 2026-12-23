@@ -6,6 +6,7 @@ import * as NodePath from "node:path";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
+import * as Clock from "effect/Clock";
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import { Command, Flag } from "effect/cli";
@@ -43,6 +44,7 @@ const command = Command.make(
       longTurns: 1,
       build: flags.build,
       environment: {
+        serverEnv: { T3CODE_ENVIRONMENT_LABEL: "Demo Mac" },
         prepareWorkspace: (workspace) =>
           Effect.sync(() => {
             for (const [file, text] of Object.entries(DEMO_CHANGES)) {
@@ -76,8 +78,9 @@ const command = Command.make(
     );
     const y = Math.round(height * 0.52);
     const travel = Math.round(width * 0.78);
-    const swipe = (direction: "left" | "right") =>
-      device.run([
+    const swipe = Effect.fnUntraced(function* (direction: "left" | "right") {
+      const start = yield* Clock.currentTimeMillis;
+      yield* device.run([
         "gesture",
         "pan",
         String(direction === "left" ? Math.round(width * 0.92) : Math.round(width * 0.2)),
@@ -86,6 +89,8 @@ const command = Command.make(
         "0",
         "650",
       ]);
+      yield* Console.log(`swipe ${direction} ${start} ${yield* Clock.currentTimeMillis}`);
+    });
 
     yield* still("0-thread");
     yield* device.run([
@@ -96,7 +101,9 @@ const command = Command.make(
       "device",
       "--quality",
       "high",
+      "--hide-touches",
     ]);
+    yield* Console.log(`recording ${yield* Clock.currentTimeMillis}`);
     const film = Effect.gen(function* () {
       yield* Effect.sleep("2 seconds");
       yield* swipe("left");
@@ -108,7 +115,10 @@ const command = Command.make(
         return;
       }
       const row = (yield* device.nodes).find(
-        (node) => node.rect !== undefined && node.label?.startsWith(FINISHED_AGENT),
+        (node) =>
+          node.rect !== undefined &&
+          node.rect.x > width * 0.16 &&
+          node.label?.startsWith(FINISHED_AGENT),
       );
       if (!row) return yield* new DeviceError({ message: "The panel shows no finished agent." });
       const { x, y: rowY } = device.center(row);
@@ -119,7 +129,7 @@ const command = Command.make(
       );
       yield* Effect.sleep("3 seconds");
       yield* still("2-agent-thread");
-      yield* device.back;
+      yield* swipe("right");
       yield* onThread(threadId);
       yield* Effect.sleep("2 seconds");
       yield* swipe("left");

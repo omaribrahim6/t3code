@@ -137,7 +137,9 @@ async function runDemo(sessionId: string, turn: number) {
         title: `Subagent · ${agent.name}`,
         kind: "other",
         status: "pending",
-        rawInput: { request: { action: "message", agent: agent.name, message: agent.task } },
+        rawInput: {
+          request: { action: "message", agent: agent.name, message: agent.task, model: MODEL },
+        },
       });
       update(sessionId, { sessionUpdate: "tool_call_update", toolCallId, status: "in_progress" });
       await (agent.finishesAfterMs === undefined
