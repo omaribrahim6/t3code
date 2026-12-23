@@ -37,7 +37,7 @@ import { Socket } from "effect/socket";
 
 const REPO_ROOT = NodePath.resolve(import.meta.dirname, "../..");
 export const EVAL_INSTANCE = ProviderInstanceId.make("evalbot");
-export const EVAL_MODEL = "eval/scripted";
+export const EVAL_MODEL = "demo";
 
 export const uuid = Effect.flatMap(SecureRandom.SecureRandom, (random) => random.uuidV4());
 
@@ -136,7 +136,7 @@ function writeScratch(baseDir: string) {
       providerInstances: {
         [EVAL_INSTANCE]: {
           driver: "fx",
-          displayName: "Eval Bot",
+          displayName: "Demo",
           environment: [{ name: "T3_EVAL_FX_CONTROL_DIR", value: control }],
           config: { enabled: true, binaryPath: launcher },
         },

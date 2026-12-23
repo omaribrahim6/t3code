@@ -9,7 +9,14 @@ import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 import * as NodeReadline from "node:readline";
 
-const MODEL = "eval/scripted";
+import {
+  DEMO_AGENTS,
+  DEMO_INTRO,
+  DEMO_PROMPT,
+  DEMO_RELEASE_KEY,
+} from "../demo-swipe-panel/agents.ts";
+
+const MODEL = "demo";
 
 type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 interface Message {
@@ -117,7 +124,45 @@ async function streamText(sessionId: string, text: string, chunkMs: number, mess
   }
 }
 
+async function runDemo(sessionId: string, turn: number) {
+  await streamText(sessionId, DEMO_INTRO, 30, `${sessionId}-demo${turn}`);
+  await Promise.all(
+    DEMO_AGENTS.map(async (agent, index) => {
+      await sleep(index * 1_200);
+      const toolCallId = `${sessionId}-agent-${index}-${turn}`;
+      update(sessionId, {
+        sessionUpdate: "tool_call",
+        toolCallId,
+        name: "subagent",
+        title: `Subagent · ${agent.name}`,
+        kind: "other",
+        status: "pending",
+        rawInput: { request: { action: "message", agent: agent.name, message: agent.task } },
+      });
+      update(sessionId, { sessionUpdate: "tool_call_update", toolCallId, status: "in_progress" });
+      await (agent.finishesAfterMs === undefined
+        ? waitForRelease(sessionId, DEMO_RELEASE_KEY)
+        : sleep(agent.finishesAfterMs));
+      update(sessionId, {
+        sessionUpdate: "tool_call_update",
+        toolCallId,
+        status: "completed",
+        content: [
+          {
+            type: "content",
+            content: { type: "text", text: JSON.stringify({ ok: true, result: agent.report }) },
+          },
+        ],
+      });
+    }),
+  );
+}
+
 async function runPrompt(sessionId: string, prompt: string, turn: number): Promise<object> {
+  if (prompt.includes(DEMO_PROMPT)) {
+    await runDemo(sessionId, turn);
+    return { stopReason: cancelled.has(sessionId) ? "cancelled" : "end_turn" };
+  }
   const script = scriptOf(prompt);
   const messageId = `${sessionId}-m${turn}`;
   if (script.kind === "fail") throw new Error("Scripted provider failure.");
